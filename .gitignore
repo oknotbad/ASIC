@@ -1,0 +1,92 @@
+# =========================================================
+#  Vivado 工程（FIR_DSP / pooling）
+#  提交：源码 .v/.vh、约束 .xdc、工程 .xpr、IP 配置 .xci、
+#        数据 .coe、脚本 .py/.bat、文档 .md/.txt/.pptx/.docx
+#  忽略：所有中间产物、缓存、日志、仿真库、IDE 缓存
+# =========================================================
+
+# ---------- Vivado 自动生成目录（任意层级） ----------
+*.cache/
+*.gen/
+*.runs/
+*.hw/
+*.sim/
+*.ip_user_files/
+.cache/
+.gen/
+.runs/
+.hw/
+.sim/
+.ip_user_files/
+.Xil/
+xsim.dir/
+
+# ---------- IP 生成物（.xci 配置本身要保留） ----------
+**/ip/**/synth/
+**/ip/**/sim/
+**/ip/**/constraints/
+*.dcp
+*.dcp.*
+*.xci.status
+*.xci.import
+
+# ---------- 综合 / 实现产物 ----------
+*.bit
+*.ltx
+*.hdf
+*.bin
+*.bif
+*.bd
+*.bdj
+*.mcs
+*.prm
+*.rbf
+*.debug_probes
+
+# ---------- 仿真编译产物（源码保留） ----------
+*_sim_netlist.v
+*_sim_netlist.vhdl
+*_stub.v
+*_stub.vhdl
+*.wdb
+*.vcd
+*.fsdb
+*.saif
+*.sdb
+*.rlx
+
+# ---------- 日志 / 报告 / 脚本记录 ----------
+*.jou
+*.log
+*.rpt
+*.pb
+*.str
+webtalk*
+vivado_*.backup.*
+xsim.*
+xvlog.*
+xelab.*
+.analytics/
+
+# ---------- CodeArts IDE / 编辑器 ----------
+.arts/
+.codeartsdoer/
+.idea/
+.vscode/
+.history/
+
+# ---------- Python（sim_golden 里的脚本） ----------
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# ---------- 系统与临时文件 ----------
+.DS_Store
+Thumbs.db
+desktop.ini
+*~
+*.swp
+*.swo
+*.tmp

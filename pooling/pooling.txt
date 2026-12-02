@@ -1,0 +1,135 @@
+//============================================================================
+// Module : pooling
+// Function: 4x4 池化模块 (最大池化/平均池化, 步长1/2 可配置)
+// Interface: PPT Lab4 要求
+//============================================================================
+module pooling(
+    input  wire       clk,
+    input  wire       rst,        // 高有效复位
+    input  wire       en,         // 模块使能
+    input  wire       pool_mode,  // 0=最大池化, 1=平均池化
+    input  wire       stride,     // 0=步长1, 1=步长2
+    input  wire [7:0] data,       // 串行输入
+    input  wire       data_vld,   // 输入有效
+    output reg  [7:0] o_data,     // 串行输出
+    output reg        o_data_vld  // 输出有效
+);
+
+    //------------------------------------------------------------------------
+    // 状态定义
+    //------------------------------------------------------------------------
+    localparam IDLE = 2'd0;
+    localparam RECV = 2'd1;
+    localparam CALC = 2'd2;
+    localparam OUT  = 2'd3;
+
+    reg [1:0]  state;
+    reg [4:0]  cnt;          // 输入计数 0~15
+    reg [3:0]  out_cnt;      // 输出计数
+    reg [7:0]  mem [0:15];   // 4x4 数据缓存, mem[r*4+c]
+    reg [7:0]  out_buf [0:8];// 结果缓冲(最多9个)
+    reg [3:0]  out_num;      // 本次输出总数
+    reg        pm_latch;     // 锁存的 pool_mode
+    reg        st_latch;     // 锁存的 stride
+
+    integer i;
+    reg [7:0] a, b, c_e, d;
+    reg [7:0] tmp_max, tmp_avg, tmp_res;
+    integer wr, wc;
+
+    //------------------------------------------------------------------------
+    // 主状态机
+    //------------------------------------------------------------------------
+    always @(posedge clk or posedge rst) begin
+        if (rst) begin
+            state      <= IDLE;
+            cnt        <= 5'd0;
+            out_cnt    <= 4'd0;
+            o_data     <= 8'd0;
+            o_data_vld <= 1'b0;
+        end else begin
+            case (state)
+                //------------------------------------------------------------
+                IDLE: begin
+                    o_data_vld <= 1'b0;
+                    cnt        <= 5'd0;
+                    out_cnt    <= 4'd0;
+                    if (en && data_vld) begin
+                        mem[0]   <= data;       // 第1个数据
+                        cnt      <= 5'd1;
+                        pm_latch <= pool_mode;  // 锁存配置
+                        st_latch <= stride;
+                        state    <= RECV;
+                    end
+                end
+                //------------------------------------------------------------
+                RECV: begin
+                    if (en && data_vld) begin
+                        mem[cnt] <= data;
+                        if (cnt == 5'd15) begin
+                            state <= CALC;
+                        end else begin
+                            cnt <= cnt + 1'b1;
+                        end
+                    end
+                end
+                //------------------------------------------------------------
+                CALC: begin
+                    // 单周期内完成所有窗口计算(组合逻辑在下方)
+                    state   <= OUT;
+                    out_cnt <= 4'd0;
+                end
+                //------------------------------------------------------------
+                OUT: begin
+                    o_data      <= out_buf[out_cnt];
+                    o_data_vld  <= 1'b1;
+                    if (out_cnt == (out_num - 1)) begin
+                        state <= IDLE;
+                    end else begin
+                        out_cnt <= out_cnt + 1'b1;
+                    end
+                end
+                //------------------------------------------------------------
+                default: state <= IDLE;
+            endcase
+        end
+    end
+
+    //------------------------------------------------------------------------
+    // CALC 态: 并行计算所有窗口结果写入 out_buf
+    //------------------------------------------------------------------------
+    always @(posedge clk or posedge rst) begin
+        if (rst) begin
+            out_num <= 4'd0;
+        end else if (state == CALC) begin
+            // 输出个数
+            out_num <= (st_latch == 1'b1) ? 4'd4 : 4'd9;
+            // 遍历所有窗口起点
+            for (i = 0; i < 9; i = i + 1) begin
+                if (st_latch == 1'b1) begin
+                    // 步长2: 窗口起点 (0,0)(0,2)(2,0)(2,2) -> i=0,1,2,3
+                    wr = (i / 2) * 2;
+                    wc = (i % 2) * 2;
+                end else begin
+                    // 步长1: 窗口起点 (0,0)..(2,2) -> i=0..8
+                    wr = i / 3;
+                    wc = i % 3;
+                end
+                a     = mem[wr*4 + wc];
+                b     = mem[wr*4 + wc + 1];
+                c_e   = mem[(wr+1)*4 + wc];
+                d     = mem[(wr+1)*4 + wc + 1];
+                // 最大池化
+                tmp_max = (a > b) ? a : b;
+                tmp_max = (tmp_max > c_e) ? tmp_max : c_e;
+                tmp_max = (tmp_max > d) ? tmp_max : d;
+                // 平均池化(截断 >>2)
+                tmp_avg = (a + b + c_e + d) >> 2;
+                // 选择
+                tmp_res = (pm_latch == 1'b0) ? tmp_max : tmp_avg;
+                out_buf[i] <= tmp_res;
+            end
+        end
+    end
+
+endmodule

@@ -1,0 +1,9 @@
+`define INPUT_DATA_WIDTH        16
+`define OUTPUT_DATA_WIDTH       16
+`define COEFF_WIDTH             16
+`define NUM_TAPS                32
+`define PIPELINE_STAGES         5
+`define PARALLEL_NUM            20
+`define Din_W                   37
+`define Dou_W                   16
+//`define TOTAL_WIDTH             `INPUT_DATA_WIDTH+`COEFF_WIDTH+$log(`NUM_TAPS); 

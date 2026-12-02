@@ -1,0 +1,174 @@
+//============================================================================
+// Module : tb_pooling
+// Function: pooling 模块测试平台
+//============================================================================
+`timescale 1ns/1ps
+module tb_pooling;
+
+    reg        clk;
+    reg        rst;
+    reg        en;
+    reg        pool_mode;
+    reg        stride;
+    reg  [7:0] data;
+    reg        data_vld;
+    wire [7:0] o_data;
+    wire       o_data_vld;
+
+    pooling uut(
+        .clk(clk), .rst(rst), .en(en),
+        .pool_mode(pool_mode), .stride(stride),
+        .data(data), .data_vld(data_vld),
+        .o_data(o_data), .o_data_vld(o_data_vld)
+    );
+
+    // 时钟 10ns
+    initial clk = 0;
+    always #5 clk = ~clk;
+
+    // 4x4 测试图
+    reg [7:0] img [0:15];
+    integer err_cnt;
+    reg [7:0] exp_buf [0:8];
+    integer exp_num;
+
+    // 收集输出并自检
+    integer chk_idx;
+    initial begin
+        err_cnt = 0;
+        chk_idx = 0;
+        forever begin
+            @(posedge clk);
+            if (o_data_vld) begin
+                if (chk_idx < exp_num) begin
+                    if (o_data !== exp_buf[chk_idx]) begin
+                        $display("[ERR] idx=%0d  got=%0d  exp=%0d",
+                                 chk_idx, o_data, exp_buf[chk_idx]);
+                        err_cnt = err_cnt + 1;
+                    end else begin
+                        $display("[OK]  idx=%0d  val=%0d", chk_idx, o_data);
+                    end
+                end
+                chk_idx = chk_idx + 1;
+            end
+        end
+    end
+
+    // 发送 4x4 数据图
+    task send_img;
+        integer j;
+        begin
+            for (j = 0; j < 16; j = j + 1) begin
+                @(negedge clk);
+                data     = img[j];
+                data_vld = 1'b1;
+            end
+            @(negedge clk);
+            data_vld = 1'b0;
+        end
+    endtask
+
+    // 计算期望值
+    integer er, ec, ei;
+    reg [7:0] ea, eb, ec_e, ed, emax, eavg;
+    task calc_exp;
+        begin
+            ei = 0;
+            if (stride == 1'b1) begin
+                exp_num = 4;
+                for (er = 0; er < 2; er = er + 1)
+                for (ec = 0; ec < 2; ec = ec + 1) begin
+                    ea = img[er*2*4 + ec*2];
+                    eb = img[er*2*4 + ec*2 + 1];
+                    ec_e = img[(er*2+1)*4 + ec*2];
+                    ed = img[(er*2+1)*4 + ec*2 + 1];
+                    emax = (ea>eb)?ea:eb; emax=(emax>ec_e)?emax:ec_e; emax=(emax>ed)?emax:ed;
+                    eavg = (ea+eb+ec_e+ed) >> 2;
+                    exp_buf[ei] = (pool_mode==1'b0) ? emax : eavg;
+                    ei = ei + 1;
+                end
+            end else begin
+                exp_num = 9;
+                for (er = 0; er < 3; er = er + 1)
+                for (ec = 0; ec < 3; ec = ec + 1) begin
+                    ea = img[er*4 + ec];
+                    eb = img[er*4 + ec + 1];
+                    ec_e = img[(er+1)*4 + ec];
+                    ed = img[(er+1)*4 + ec + 1];
+                    emax = (ea>eb)?ea:eb; emax=(emax>ec_e)?emax:ec_e; emax=(emax>ed)?emax:ed;
+                    eavg = (ea+eb+ec_e+ed) >> 2;
+                    exp_buf[ei] = (pool_mode==1'b0) ? emax : eavg;
+                    ei = ei + 1;
+                end
+            end
+        end
+    endtask
+
+    initial begin
+        // 初始化
+        rst = 1; en = 0; pool_mode = 0; stride = 0;
+        data = 0; data_vld = 0;
+        #20;
+        @(negedge clk); rst = 0;
+        #20;
+
+        //===== 用例1: 最大池化 步长2 =====
+        $display("\n=== Case1: MaxPool stride2 ===");
+        pool_mode = 0; stride = 1;
+        img[0]=1;  img[1]=2;  img[2]=3;  img[3]=4;
+        img[4]=5;  img[5]=6;  img[6]=7;  img[7]=8;
+        img[8]=9;  img[9]=10; img[10]=11;img[11]=12;
+        img[12]=13;img[13]=14;img[14]=15;img[15]=16;
+        calc_exp; chk_idx = 0;
+        @(negedge clk); en = 1;
+        send_img;
+        @(negedge clk); en = 0;
+        wait (chk_idx >= exp_num);
+        @(negedge clk);
+
+        //===== 用例2: 平均池化 步长2 =====
+        $display("\n=== Case2: AvgPool stride2 ===");
+        pool_mode = 1; stride = 1;
+        calc_exp; chk_idx = 0;
+        @(negedge clk); en = 1;
+        send_img;
+        @(negedge clk); en = 0;
+        wait (chk_idx >= exp_num);
+        @(negedge clk);
+
+        //===== 用例3: 最大池化 步长1 =====
+        $display("\n=== Case3: MaxPool stride1 ===");
+        pool_mode = 0; stride = 0;
+        calc_exp; chk_idx = 0;
+        @(negedge clk); en = 1;
+        send_img;
+        @(negedge clk); en = 0;
+        wait (chk_idx >= exp_num);
+        @(negedge clk);
+
+        //===== 用例4: 平均池化 步长1 =====
+        $display("\n=== Case4: AvgPool stride1 ===");
+        pool_mode = 1; stride = 0;
+        calc_exp; chk_idx = 0;
+        @(negedge clk); en = 1;
+        send_img;
+        @(negedge clk); en = 0;
+        wait (chk_idx >= exp_num);
+        @(negedge clk);
+
+        #100;
+        if (err_cnt == 0)
+            $display("\n#### ALL TESTS PASSED ####");
+        else
+            $display("\n#### FAILED: %0d errors ####", err_cnt);
+        $finish;
+    end
+
+    // 超时保护
+    initial begin
+        #100000;
+        $display("TIMEOUT");
+        $finish;
+    end
+
+endmodule
